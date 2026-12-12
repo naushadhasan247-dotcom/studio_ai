@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NativeForge Studio</title>
+<script src="jszip.min.js"></script>
+<style>
+:root{--bg:#08080a;--card:#111116;--line:#26262f;--txt:#f4f2ec;--mut:#b4b2bc;--gold:#e8c372}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(600px 300px at 50% 0,rgba(232,195,114,.14),transparent 70%),var(--bg);color:var(--txt);font:14px/1.5 system-ui,sans-serif;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:800;font-size:17px}
+header b{color:var(--gold)}
+nav{display:flex;gap:6px;padding:10px 12px;overflow-x:auto}
+button,.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#17171d;color:var(--txt);font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button.gold,nav button.on{background:var(--gold);color:#14100a;border-color:var(--gold)}
+button:disabled{opacity:.5}
+input,textarea,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0c0c10;color:var(--txt);font:inherit}
+label{display:block;color:var(--mut);font-size:12px;margin:12px 0 4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:0 12px 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;min-width:0}
+.tab{display:none}.tab.on{display:block}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#log{height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.msg{padding:10px 14px;border-radius:14px;background:#1a1a21;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--gold);color:#14100a}
+.msg.err{border:1px solid #c65b5b}
+#code,#stream{font-family:ui-monospace,monospace;font-size:12px;white-space:pre;overflow:auto}
+#code{height:46vh}
+#stream{max-height:18vh;color:var(--mut);margin:8px 0 0}
+iframe{width:100%;height:62vh;border:0;border-radius:12px;background:#fff}
+h2{font-size:14px;margin:0 0 8px}
+small{color:var(--mut)}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr)}iframe{height:55vh}}
+</style>
+</head>
+<body>
+<header><span>⚡ Native<b>Forge</b></span><small id="count">0 files</small></header>
+<nav>
+<button data-tab="chat" class="on">AI Chat</button>
+<button data-tab="files">Files / ZIP</button>
+<button data-tab="git">GitHub</button>
+<button data-tab="keys">API Keys</button>
+</nav>
+<main>
+<section class="card">
+  <div class="tab on" id="chat">
+    <div id="log"><div class="msg">Namaste! Pehle API Keys tab mein key daalo. Phir likho kya banana hai.</div></div>
+    <pre id="stream"></pre>
+    <label for="prompt">Kya banana ya badalna hai?</label>
+    <textarea id="prompt" rows="3" placeholder="Ek calculator banao, gold dark theme"></textarea>
+    <div class="row"><button class="gold" id="send">Generate</button><button id="stop" disabled>Stop</button><button id="undo" disabled>Undo</button></div>
+  </div>
+  <div class="tab" id="files">
+    <div class="row"><label class="btn" for="zip" style="margin:0;color:var(--txt);font-size:14px">ZIP upload</label><input id="zip" type="file" accept=".zip" hidden><button id="dl">ZIP download</button><button id="clear">Sab hatao</button></div>
+    <p><small id="zipinfo">ZIP daalte hi apne aap unzip ho jayegi.</small></p>
+    <div class="row"><button class="gold" id="zippush" hidden>GitHub par push karo ↑</button></div>
+    <label for="pick">File</label><select id="pick"></select>
+    <label for="code">Yahan likho, preview saath mein badlega</label><textarea id="code" spellcheck="false"></textarea>
+    <div class="row"><button id="newfile">Nayi file</button><button id="delfile">File delete</button></div>
+  </div>
+  <div class="tab" id="git">
+    <label for="token">GitHub token (classic: repo + workflow)</label><input id="token" type="password" autocomplete="off">
+    <label for="repo">Repository (username/repo-name)</label><input id="repo" placeholder="username/studio_ai" autocapitalize="off">
+    <label for="branch">Branch (khali chhodo to default)</label><input id="branch" autocapitalize="off">
+    <label for="cmsg">Commit message</label><input id="cmsg" value="Update from NativeForge">
+    <div class="row"><button class="gold" id="push">GitHub par bhejo</button></div>
+    <p><small>Purani repo mein same naam wali files update hongi. Baaki files waise hi rahengi. Repo na ho to aapke account mein nayi private repo banegi.</small></p>
+    <div class="msg" id="gitlog">Abhi kuch push nahi hua.</div>
+  </div>
+  <div class="tab" id="keys">
+    <label for="provider">AI provider</label>
+    <select id="provider"><option value="gemini">Google Gemini</option><option value="other">Other (OpenAI-compatible)</option></select>
+    <label for="base">Base URL (sirf Other ke liye)</label><input id="base" placeholder="https://openrouter.ai/api/v1" autocapitalize="off">
+    <label for="key">API key</label><input id="key" type="password" autocomplete="off">
+    <label for="model">Model</label><input id="model" list="models" placeholder="Models load karke chuno" autocapitalize="off"><datalist id="models"></datalist>
+    <div class="row"><button id="loadm">Models load karo</button><button class="gold" id="save">Save</button></div>
+    <label style="display:flex;gap:8px;align-items:center"><input id="remember" type="checkbox" style="width:auto">Is phone par keys yaad rakho</label>
+    <p><small id="keyinfo">Keys sirf is browser mein rehti hain. Dusre ke phone par "yaad rakho" mat lagana.</small></p>
+  </div>
+</section>
+<section class="card">
+  <h2>Live preview</h2>
+  <iframe id="view" sandbox="allow-scripts allow-forms allow-modals" title="Live preview"></iframe>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let files=new Map(), history=null, abort=null, timer=null;
+const TEXT=/\.(html?|css|js|mjs|jsx|ts|tsx|json|md|txt|kt|kts|java|xml|gradle|properties|ya?ml|svg|py|sh|pro|toml|gitignore)$/i;
+const SECRET=/(^|\/)(\.env(\.(?!example$)[^\/]*)?|[^\/]*\.(jks|keystore|pem))$/i;
+const enc=new TextEncoder(), dec=new TextDecoder();
+const safe=p=>p&&!p.startsWith('/')&&!p.split('/').some(s=>s===''||s==='..'||s==='.git');
+function say(t,c=''){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('log').append(d);$('log').scrollTop=1e9;return d}
+
+/* tabs */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.tab).classList.add('on')});
+
+/* files */
+function refresh(sel){
+  const cur=sel||$('pick').value;
+  $('pick').replaceChildren(...[...files.keys()].sort().map(p=>new Option(p,p)));
+  if(files.has(cur))$('pick').value=cur;
+  $('count').textContent=files.size+' files';
+  open_();preview();
+}
+function open_(){
+  const p=$('pick').value, v=files.get(p);
+  $('code').disabled=v===undefined||typeof v!=='string';
+  $('code').value=v===undefined?'':typeof v==='string'?v:'(binary file, edit nahi hoti)';
+}
+$('pick').onchange=()=>{open_();preview()};
+$('code').oninput=()=>{files.set($('pick').value,$('code').value);clearTimeout(timer);timer=setTimeout(preview,300)};
+$('newfile').onclick=()=>{const p=(prompt('File ka naam','index.html')||'').trim();if(!safe(p))return;if(!files.has(p))files.set(p,'');refresh(p)};
+$('delfile').onclick=()=>{const p=$('pick').value;if(p&&confirm(p+' delete karein?')){files.delete(p);refresh()}};
+$('clear').onclick=()=>{if(confirm('Sab files hatayein?')){files.clear();refresh()}};
+$('zip').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const z=await JSZip.loadAsync(f);
+    let list=Object.values(z.files).filter(x=>!x.dir&&!/(^|\/)(node_modules|\.git|__MACOSX)\//.test(x.name)&&!x.name.endsWith('.DS_Store'));
+    const root=list.length&&list[0].name.includes('/')?list[0].name.split('/')[0]+'/':'';
+    const strip=root&&root!=='.github/'&&root!=='app/'&&root!=='src/'&&list.every(x=>x.name.startsWith(root))?root.length:0;
+    const next=new Map(), skipped=[];
+    for(const x of list){
+      const p=x.name.slice(strip);
+      if(!safe(p)||SECRET.test(p)){skipped.push(p);continue}
+      const b=await x.async('uint8array');
+      next.set(p,TEXT.test(p)&&!b.includes(0)?dec.decode(b):b);
+    }
+    files=next;$('zippush').hidden=!files.size;refresh(files.has('index.html')?'index.html':undefined);
+    $('zipinfo').textContent=files.size+' files unzip ho gayi.'+(skipped.length?' Secret/unsafe files chhod di: '+skipped.join(', '):'');
+  }catch(err){$('zipinfo').textContent='ZIP nahi khuli: '+err.message}
+  e.target.value='';
+};
+$('dl').onclick=async()=>{
+  if(!files.size)return;
+  const z=new JSZip();files.forEach((v,p)=>z.file(p,v));
+  if(window.Android){Android.saveZip(await z.generateAsync({type:'base64'}));return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(await z.generateAsync({type:'blob'}));a.download='project.zip';a.click();
+};
+
+/* live preview: plain HTML/CSS/JS */
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+const bytes=v=>typeof v==='string'?enc.encode(v):v;
+function preview(extra){
+  const all=extra?new Map([...files,...extra]):files;
+  const sel=$('pick').value;
+  const page=/\.html?$/i.test(sel)&&all.has(sel)?sel:[...all.keys()].find(p=>/(^|\/)index\.html$/i.test(p));
+  if(!page){$('view').srcdoc='<body style="font-family:sans-serif;padding:24px;color:#444">'+(all.size?'Is project ka preview nahi ho sakta. Preview sirf HTML/CSS/JS ka hota hai, Android (Kotlin) ya React build ka nahi.':'Yahan aapka app dikhega.')+'</body>';return}
+  const dir=page.slice(0,page.lastIndexOf('/')+1);
+  const find=u=>{if(/^([a-z]+:|\/\/|#)/i.test(u))return null;try{const p=decodeURIComponent(new URL(u,'http://x/'+dir).pathname.slice(1));return all.has(p)?p:null}catch{return null}};
+  const doc=new DOMParser().parseFromString(dec.decode(bytes(all.get(page))),'text/html');
+  doc.querySelectorAll('link[rel="stylesheet"][href]').forEach(l=>{const p=find(l.getAttribute('href'));if(p){const s=doc.createElement('style');s.textContent=dec.decode(bytes(all.get(p)));l.replaceWith(s)}});
+  doc.querySelectorAll('script[src]').forEach(el=>{const p=find(el.getAttribute('src'));if(p){const type=el.getAttribute('type')==='module'?'module':'text/javascript';el.setAttribute('src','data:text/javascript;base64,'+b64(bytes(all.get(p))));el.setAttribute('type',type);if(el.hasAttribute('defer')||type==='module')el.defer=true}});
+  doc.querySelectorAll('img[src]').forEach(el=>{const p=find(el.getAttribute('src'));if(p){const x=p.split('.').pop().toLowerCase();el.src='data:image/'+(x==='svg'?'svg+xml':x==='jpg'?'jpeg':x)+';base64,'+b64(bytes(all.get(p)))}});
+  $('view').srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
+}
+
+/* keys */
+const FIELDS=['provider','base','key','model','token','repo','branch'];
+function store(){
+  const data=JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value])));
+  try{localStorage.removeItem('nf');if($('remember').checked)localStorage.setItem('nf',data)}catch{}
+}
+try{const d=JSON.parse(localStorage.getItem('nf'));if(d){FIELDS.forEach(f=>{if(d[f])$(f).value=d[f]});$('remember').checked=true}}catch{}
+$('save').onclick=()=>{store();$('keyinfo').textContent='Save ho gaya.'};
+$('remember').onchange=store;
+const gemini=()=>$('provider').value==='gemini';
+const base=()=>$('base').value.trim().replace(/\/+$/,'');
+const aiHeaders=()=>gemini()?{'x-goog-api-key':$('key').value.trim(),'Content-Type':'application/json'}:{Authorization:'Bearer '+$('key').value.trim(),'Content-Type':'application/json'};
+const GAPI='https://generativelanguage.googleapis.com/v1beta';
+$('loadm').onclick=async()=>{
+  try{
+    const r=await fetch(gemini()?GAPI+'/models?pageSize=200':base()+'/models',{headers:aiHeaders()});
+    const j=await r.json();if(!r.ok)throw Error(j.error?.message||r.status);
+    const names=gemini()?j.models.filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>m.name.replace('models/','')):j.data.map(m=>m.id);
+    $('models').replaceChildren(...names.map(n=>new Option(n)));
+    if(!$('model').value)$('model').value=names.find(n=>/flash/i.test(n))||names[0]||'';
+    $('keyinfo').textContent=names.length+' models mile. Model box mein chuno.';
+  }catch(e){$('keyinfo').textContent='Models load nahi hue: '+e.message}
+};
+
+/* AI */
+const SYSTEM=`You are a coding assistant inside a web IDE. Reply with a short note in Hinglish, then every file you create or change, each in full, exactly like:
+<<<FILE path/name.ext>>>
+file content
+<<<END>>>
+For new projects use plain HTML, CSS and JavaScript with index.html so the live preview works; keep it mobile friendly. Never rewrite a file whose content you were not shown.`;
+function parse(text){
+  const out=new Map();
+  const re=/^<<<FILE (.+?)>>>\r?\n([\s\S]*?)(\r?\n<<<END>>>|$(?![\s\S]))/gm;let m;
+  while((m=re.exec(text))){const p=m[1].trim();if(safe(p)&&!SECRET.test(p))out.set(p,{body:m[2],done:!!m[3]&&m[3].includes('END')})}
+  return out;
+}
+async function sse(res,onData){
+  const rd=res.body.getReader(),d=new TextDecoder();let buf='';
+  for(;;){
+    const {value,done}=await rd.read();
+    buf+=done?'\n':d.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const l of lines){if(!l.startsWith('data:'))continue;const s=l.slice(5).trim();if(s&&s!=='[DONE]')onData(JSON.parse(s))}
+    if(done)return;
+  }
+}
+$('send').onclick=async()=>{
+  const q=$('prompt').value.trim();if(!q)return;
+  if(!$('key').value.trim()||!$('model').value.trim()){say('Pehle API Keys tab mein key aur model daalo.','err');return}
+  let ctx='',shown=new Set(),left=[];
+  for(const [p,v] of files){
+    if(typeof v==='string'&&ctx.length+v.length<200000){ctx+=`<<<FILE ${p}>>>\n${v}\n<<<END>>>\n`;shown.add(p)}else left.push(p);
+  }
+  const user=(ctx?'Current project files:\n'+ctx:'Project is empty.\n')+(left.length?'Files not shown (do not rewrite): '+left.join(', ')+'\n':'')+'\nRequest: '+q;
+  say(q,'me');$('prompt').value='';
+  const bubble=say('AI likh raha hai…');
+  let text='',last=0,finish='';abort=new AbortController();$('send').disabled=true;$('stop').disabled=false;
+  try{
+    const model=$('model').value.trim();
+    const res=await fetch(gemini()?`${GAPI}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`:base()+'/chat/completions',{
+      method:'POST',signal:abort.signal,headers:aiHeaders(),
+      body:JSON.stringify(gemini()?{systemInstruction:{parts:[{text:SYSTEM}]},contents:[{role:'user',parts:[{text:user}]}]}:{model,stream:true,messages:[{role:'system',content:SYSTEM},{role:'user',content:user}]})});
+    if(!res.ok)throw Error((await res.text()).slice(0,300));
+    await sse(res,j=>{
+      if(j.error)throw Error(j.error.message);
+      const c=j.candidates?.[0]||j.choices?.[0];
+      text+=gemini()?(c?.content?.parts||[]).map(p=>p.thought?'':p.text||'').join(''):c?.delta?.content||'';
+      finish=c?.finishReason||c?.finish_reason||finish;
+      $('stream').textContent=text.slice(-1500);$('stream').scrollTop=1e9;
+      if(Date.now()-last>900){last=Date.now();preview(new Map([...parse(text)].filter(([p])=>!files.has(p)||shown.has(p)).map(([p,f])=>[p,f.body])))}
+    });
+    const got=[...parse(text)], ok=got.filter(([p,f])=>f.done&&(!files.has(p)||shown.has(p)));
+    if(ok.length){history=new Map(files);$('undo').disabled=false;ok.forEach(([p,f])=>files.set(p,f.body))}
+    const note=text.split('<<<FILE')[0].trim();
+    bubble.textContent=(note||(ok.length?'Ho gaya.':text||'AI se khali jawab aaya.'))+(ok.length?'\n✓ '+ok.map(x=>x[0]).join('\n✓ '):'')+(got.length>ok.length?'\n⚠ Kuch files adhoori ya bina padhi thi, unhe nahi badla.':'')+(/max|length/i.test(finish)?'\n⚠ Jawab limit par kat gaya. Chhota kaam bolo.':'');
+  }catch(e){bubble.classList.add('err');bubble.textContent=e.name==='AbortError'?'Roka gaya, files nahi badli.':'Error: '+e.message}
+  $('send').disabled=false;$('stop').disabled=true;$('stream').textContent='';refresh();
+};
+$('stop').onclick=()=>abort?.abort();
+$('undo').onclick=()=>{if(history){files=history;history=null;$('undo').disabled=true;refresh();say('Pichhla badlav wapas le liya.')}};
+
+/* GitHub: one commit on top of the existing branch */
+async function gh(path,method='GET',body){
+  const r=await fetch('https://api.github.com'+path,{method,headers:{Authorization:'Bearer '+$('token').value.trim(),Accept:'application/vnd.github+json'},body:body&&JSON.stringify(body),cache:'no-store'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=Error(r.status+' '+(j.message||''));e.status=r.status;throw e}
+  return j;
+}
+$('push').onclick=async()=>{
+  const out=t=>$('gitlog').textContent=t;
+  const repo=$('repo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/(\.git)?\/*$/,'');
+  if(!$('token').value.trim()||!/^[\w.-]+\/[\w.-]+$/.test(repo))return out('Token aur username/repo-name daalo.');
+  const list=[...files].filter(([p])=>!SECRET.test(p));
+  if(!list.length)return out('Pehle files daalo.');
+  $('push').disabled=true;store();
+  try{
+    out('Repo check ho rahi hai…');
+    let info;
+    try{info=await gh('/repos/'+repo)}catch(e){
+      if(e.status!==404)throw e;
+      const [owner,name]=repo.split('/'), me=await gh('/user');
+      if(me.login.toLowerCase()!==owner.toLowerCase())throw Error('Repo nahi mili ya token ko access nahi hai.');
+      if(!confirm(repo+' nahi mili. Nayi private repo banayein?'))throw Error('Cancel kiya.');
+      info=await gh('/user/repos','POST',{name,private:true,auto_init:true});
+    }
+    const branch=$('branch').value.trim()||info.default_branch;
+    const refPath=`/repos/${repo}/git/ref/heads/${branch}`;
+    let ref;
+    try{ref=await gh(refPath)}catch(e){
+      if(e.status===409){await gh(`/repos/${repo}/contents/.nativeforge`,'PUT',{message:'init',content:btoa('init')});ref=await gh(`/repos/${repo}/git/ref/heads/${info.default_branch}`)}
+      else if(e.status===404)throw Error(`Branch "${branch}" nahi mili.`);else throw e;
+    }
+    const parent=ref.object.sha, old=await gh(`/repos/${repo}/git/commits/${parent}`);
+    const tree=[];
+    for(const [i,[path,v]] of list.entries()){
+      out(`Upload ${i+1}/${list.length}: ${path}`);
+      const blob=await gh(`/repos/${repo}/git/blobs`,'POST',{content:b64(bytes(v)),encoding:'base64'});
+      tree.push({path,mode:path.endsWith('gradlew')||path.endsWith('.sh')?'100755':'100644',type:'blob',sha:blob.sha});
+    }
+    const t=await gh(`/repos/${repo}/git/trees`,'POST',{base_tree:old.tree.sha,tree});
+    if(t.sha===old.tree.sha)return out('Koi badlav nahi. GitHub par pehle se yahi files hain.');
+    const c=await gh(`/repos/${repo}/git/commits`,'POST',{message:$('cmsg').value||'Update',tree:t.sha,parents:[parent]});
+    await gh(`/repos/${repo}/git/refs/heads/${ref.ref.replace('refs/heads/','')}`,'PATCH',{sha:c.sha});
+    out(`✓ ${list.length} files ${repo} par pahunch gayi.`);
+  }catch(e){out('Fail: '+e.message+([403,404].includes(e.status)?'\nToken mein repo aur workflow permission check karo.':''))}
+  finally{$('push').disabled=false}
+};
+$('zippush').onclick=()=>{
+  document.querySelector('[data-tab=git]').click();
+  if($('token').value.trim()&&$('repo').value.trim()){if(confirm(files.size+' files '+$('repo').value.trim()+' mein push karein?'))$('push').click()}
+  else $('gitlog').textContent='Token aur repo daalo, phir "GitHub par bhejo" dabao.';
+};
+refresh();
+</script>
+</body>
+</html>
