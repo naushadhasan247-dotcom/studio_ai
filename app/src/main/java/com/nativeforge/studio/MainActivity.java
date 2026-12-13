@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -21,10 +22,13 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final int PICK_ZIP = 1;
     private static final int SAVE_ZIP = 2;
+    private static final int VOICE = 3;
     private static final String HOST = "appassets.androidplatform.net";
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -47,6 +51,7 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
 
         WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
@@ -93,6 +98,20 @@ public class MainActivity extends Activity {
                     startActivityForResult(save, SAVE_ZIP);
                 });
             }
+
+            @JavascriptInterface
+            public void startVoice() {
+                runOnUiThread(() -> {
+                    Intent speak = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Boliye…");
+                    try {
+                        startActivityForResult(speak, VOICE);
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(MainActivity.this, "Is phone mein voice typing nahi hai", Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
         }, "Android");
         web.loadUrl("https://" + HOST + "/assets/index.html");
     }
@@ -104,6 +123,12 @@ public class MainActivity extends Activity {
         if (request == PICK_ZIP && fileCallback != null) {
             fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
             fileCallback = null;
+        } else if (request == VOICE) {
+            ArrayList<String> heard = result == RESULT_OK && data != null
+                    ? data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) : null;
+            if (heard != null && !heard.isEmpty()) {
+                web.evaluateJavascript("onVoice(" + JSONObject.quote(heard.get(0)) + ")", null);
+            }
         } else if (request == SAVE_ZIP) {
             if (uri != null && pendingZip != null) {
                 try (OutputStream out = getContentResolver().openOutputStream(uri)) {
